@@ -38,7 +38,7 @@
     }
   },
   "bin": {
-    "create-lite-translation": "./bin/create-lite-translation.js"
+    "create-lite-translation": "bin/create-lite-translation.js"
   },
   "files": [
     "dist",
