@@ -1,21 +1,16 @@
-# l_i18n — A React Lite Internationalization Engine
+# l_i18n
 
-A lightweight, dependency-free translation system for React and Next.js — with built-in RTL support, in-memory caching, and instant language switching.
-
-> **v1.0 Update**: Now with improved TypeScript support, smarter interpolation, and enhanced module loading.
-
-Designed for developers who value simplicity, speed, and clean code.
+A lightweight, zero-dependency translation engine for **React 18+ (18 & 19)** and **Next.js App Router (14–16)** — written in TypeScript with **Server Component support**, **cookie persistence**, **automatic RTL**, and **instant language switching**.
 
 ## ✨ Features
 
-- 🪶 **Zero Dependencies** — Pure React implementation
-- ⚡ **Instant Switching** — In-memory caching for blazing-fast translation changes
-- 🌐 **RTL Support** — Automatic right-to-left handling (Arabic, Hebrew, Persian, etc.)
-- 🎯 **Type Safe** — Full TypeScript definitions included
-- 📦 **Tiny Bundle** — ~5KB minified
-- 🔧 **Central Config** — Single configuration source
-- 🎨 **Modular Structure** — Split translations by feature (e.g., `home`, `auth`, `dashboard`)
-- 🧩 **Next.js & SSR Ready** — Works seamlessly with App Router and Pages Router
+- 🪶 **Zero Dependencies** — Pure TypeScript & React implementation
+- 🧩 **Next.js App Router & RSC Ready** — Dedicated `l_i18n/server` and `l_i18n/client` exports
+- 🍪 **Cookie + localStorage Persistence** — Server Components read the exact language set on the client
+- 💧 **Hydration-Safe** — Deterministic initial render, zero SSR blocking loader, zero mismatch warnings
+- ⚡ **Instant Switching** — In-memory caching (respects `ENABLE_CACHING`) and `AbortController` race protection
+- 🌐 **RTL Support** — Automatic `dir="rtl"` / `lang` updates (`ar`, `he`, `fa`, `ur` and regional tags like `ar-DZ`)
+- 🎯 **Full TypeScript Support** — Dual ESM/CJS builds with generated `.d.ts` / `.d.mts` types
 
 ## 📦 Installation
 
@@ -25,190 +20,169 @@ npm install l_i18n
 yarn add l_i18n
 ```
 
+To generate a starter config (`lt.config.ts` if `tsconfig.json` exists, otherwise `lt.config.js`):
+
+```bash
+npx create-lite-translation
+```
+
 ## 🚀 Quick Start
 
-### 1. Configuration (lt.config.js)
+### 1. Configuration (`lt.config.ts`)
 
-Create a configuration file to define your languages and settings.
+```ts
+import type { TranslationConfig } from "l_i18n";
 
-```javascript
-// lt.config.js
-export const TRANSLATION_CONFIG = {
-  AVAILABLE_LANGUAGES: ['en', 'ar', 'fr', 'es'],
-  DEFAULT_LANGUAGE: 'en',
-  RTL_LANGUAGES: ['ar', 'he', 'fa', 'ur'], // Auto-switches dir="rtl"
+export const TRANSLATION_CONFIG: TranslationConfig = {
+  AVAILABLE_LANGUAGES: ["en", "ar", "fr"],
+  DEFAULT_LANGUAGE: "en",
+  RTL_LANGUAGES: ["ar", "he", "fa", "ur"],
   ENABLE_CACHING: true,
-  API_ENDPOINT: '/api/translations', // Optional: for fetching remote translations
-  
-  // Optional: User-friendly names
+  COOKIE_NAME: "app_language",
+  STORAGE_KEY: "app_language",
+  PERSISTENCE: "both", // "cookie" | "localStorage" | "both" | "none"
+  // API_ENDPOINT: "/api/translations", // Optional remote endpoint
   LANGUAGE_NAMES: {
-    en: 'English',
-    ar: 'العربية',
-    fr: 'Français',
-    es: 'Español'
-  }
+    en: "English",
+    ar: "العربية",
+    fr: "Français",
+  },
 };
 ```
 
 ### 2. Define Translations
 
-You can organize translations into modules.
+```ts
+// src/translations/index.ts
+import { buildModuleConfig } from "l_i18n/server";
 
-```javascript
-// src/translations/home.js
-export const HOME_EN = {
-  title: "Welcome {name}!",
-  subtitle: "A minimal and powerful translation engine."
-};
-
-export const HOME_AR = {
-  title: "أهلاً بك يا {name}!",
-  subtitle: "محرك ترجمة بسيط وقوي."
-};
+export const modules = buildModuleConfig({
+  home: {
+    en: {
+      title: "Welcome {name}!",
+      subtitle: "A minimal and powerful translation engine.",
+    },
+    ar: {
+      title: "أهلاً بك يا {name}!",
+      subtitle: "محرك ترجمة بسيط وقوي.",
+    },
+  },
+});
 ```
 
-Register them in a central logical mapping:
+### 3. Next.js App Router (Server Component + Cookie)
 
-```javascript
-// src/translations/index.js
-import { buildModuleConfig } from "l_i18n";
-import { HOME_EN, HOME_AR } from "./home";
+Keep `<html>` inside your Server Component `app/layout.tsx`, resolve the language from cookies on the server, and pass `initialLanguage` + `initialTranslations` into `<TranslationProvider>`:
 
-// Provides a structured way to access local translations
-export const modules = {
-  home: { 
-    en: HOME_EN, 
-    ar: HOME_AR 
-  }
-};
-```
+```tsx
+// app/layout.tsx (Server Component)
+import { cookies } from "next/headers";
+import { TranslationProvider } from "l_i18n/client";
+import { getLanguageFromCookies, getTranslations } from "l_i18n/server";
+import { TRANSLATION_CONFIG } from "@/lt.config";
+import { modules } from "@/src/translations";
 
-### 3. Wrap Your App
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const cookieStore = await cookies();
+  const lang = getLanguageFromCookies(cookieStore, TRANSLATION_CONFIG);
 
-Wrap your root application with the `TranslationProvider`.
+  const { translations, dir } = await getTranslations({
+    lang,
+    config: TRANSLATION_CONFIG,
+    localModules: modules,
+  });
 
-```javascript
-// app/layout.jsx (Next.js) or src/App.jsx (React)
-"use client";
-
-import { TranslationProvider } from "l_i18n";
-import { TRANSLATION_CONFIG } from "./lt.config";
-import { modules } from "./src/translations";
-
-export default function RootLayout({ children }) {
   return (
-    <TranslationProvider 
-      config={TRANSLATION_CONFIG} 
-      localModules={modules} // Pass your local default translations
-    >
-      <html lang="en">
-        <body>{children}</body>
-      </html>
-    </TranslationProvider>
+    <html lang={lang} dir={dir}>
+      <body>
+        <TranslationProvider
+          config={TRANSLATION_CONFIG}
+          localModules={modules}
+          initialLanguage={lang}
+          initialTranslations={translations}
+        >
+          {children}
+        </TranslationProvider>
+      </body>
+    </html>
   );
 }
 ```
 
-### 4. Use in Components
+### 4. Use in Server Components
 
-Use the `useTranslation` hook to access translations and control language settings.
+```tsx
+// app/page.tsx (Server Component)
+import { cookies } from "next/headers";
+import { getLanguageFromCookies, getTranslations } from "l_i18n/server";
+import { TRANSLATION_CONFIG } from "@/lt.config";
+import { modules } from "@/src/translations";
 
-```javascript
-import { useTranslation } from "l_i18n";
+export default async function HomePage() {
+  const cookieStore = await cookies();
+  const lang = getLanguageFromCookies(cookieStore, TRANSLATION_CONFIG);
+  const { t } = await getTranslations({
+    lang,
+    config: TRANSLATION_CONFIG,
+    localModules: modules,
+  });
 
-function Hero() {
-  const { t, changeLanguage, lang, isRTL } = useTranslation();
+  return <h1>{t("home.title", { name: "Yacine" })}</h1>;
+}
+```
+
+### 5. Use in Client Components
+
+```tsx
+"use client";
+
+import { useTranslation } from "l_i18n/client";
+
+export function LanguageSwitcher() {
+  const { t, lang, dir, changeLanguage } = useTranslation();
 
   return (
-    <div dir={isRTL ? "rtl" : "ltr"}>
-      {/* Basic Usage with Interpolation */}
-      <h1>{t("home.title", { name: "Yacine" })}</h1>
-      
-      {/* Simple Key */}
+    <div dir={dir}>
       <p>{t("home.subtitle")}</p>
-
-      {/* Language Switcher */}
+      <p>{t("home.missing", "Fallback text")}</p>
       <button onClick={() => changeLanguage(lang === "en" ? "ar" : "en")}>
-        Switch to {lang === "en" ? "Arabic" : "English"}
+        Switch to {lang === "en" ? "العربية" : "English"}
       </button>
     </div>
   );
 }
 ```
 
-## 🧠 API Reference
+## 📦 Package Exports
 
-### `useTranslation()` Hook
+| Subpath | Environment | Exports |
+|---------|-------------|---------|
+| `l_i18n` | Client | `TranslationProvider`, `useTranslation`, plus all core & cookie helpers |
+| `l_i18n/client` | Client (`"use client"`) | `TranslationProvider`, `useTranslation` |
+| `l_i18n/server` | Server / Node / RSC | `getLanguageFromCookies`, `getTranslations`, `createTranslator`, `buildModuleConfig`, `translate`, `isRTLLanguage`, `getDirection`, `parseCookieHeader`, `serializeLanguageCookie`, `deepMerge`, `deepEqual`, `isObject` |
 
-Returns the `TranslationContextValue` object:
+## 🧠 `t()` Function
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `t` | `(key, params?, module?) => string` | The main translation function. |
-| `lang` | `string` | Current active language code (e.g., 'en'). |
-| `changeLanguage` | `(lang: string) => Promise<void>` | Function to switch the active language. Updates everything instantly. |
-| `isRTL` | `boolean` | `true` if the current language is in `config.RTL_LANGUAGES`. |
-| `loading` | `boolean` | `true` while translations are being fetched or switched. |
-| `availableLanguages` | `string[]` | List of codes from your config. |
-| `languageNames` | `Record<string, string>` | Map of code to display name. |
-
-### The `t` Function
-
-The `t` function is very flexible:
-
-**Signature:**
-```typescript
-t(key: string, params?: object | string, moduleName?: string | null): string
+```ts
+t(key: string, params?: Record<string, string | number | boolean | null | undefined> | string, moduleName?: string | null): string
 ```
 
-**Examples:**
+- `t("home.title", { name: "Yacine" })` → interpolation
+- `t("missing.key", "Default Text")` → fallback string when key is missing
+- `t("title", { name: "Yacine" }, "home")` → module-scoped lookup when `sort` is `true`
 
-1.  **Standard Key:**
-    ```javascript
-    t("common.welcome") // -> "Welcome"
-    ```
+## 🛠️ Development
 
-2.  **Interpolation:**
-    ```javascript
-    // key: "Hello {name}"
-    t("common.hello", { name: "Alice" }) // -> "Hello Alice"
-    ```
-
-3.  **Fallback Text:**
-    If the second argument is a string, it is used as a fallback if the key isn't found.
-    ```javascript
-    t("missing.key", "Default Text") // -> "Default Text"
-    ```
-
-4.  **Target Specific Module:**
-    If you are using sorted fetching (advanced), you can specify the module.
-    ```javascript
-    t("title", null, "home") // Looks for "title" inside the "home" module
-    ```
-
-## 🌐 Automatic RTL Support
-
-When you switch to an RTL language (configured in `lt.config.js`), the library automatically:
-
-1.  Updates `document.documentElement.dir` to `"rtl"`.
-2.  Updates `document.documentElement.lang` to the new language code.
-
-This makes integrating with CSS frameworks like Tailwind (using `rtl:` modifiers) or standard CSS almost effortless.
-
-## 📊 Performance
-
-| Metric | Value |
-|--------|-------|
-| **Initial Load** | < 1ms (when cached) |
-| **Language Switch** | < 10ms (instant DOM update) |
-| **Bundle Size** | ~5KB (minified) |
-
-## 🤝 Contributing
-
-Pull requests are welcome! Please open an issue first to discuss what you would like to change.
+```bash
+npm run typecheck
+npm run build
+npm test
+```
 
 ## 📄 License
 
 MIT © Hassool
-
-Built with ❤️ for the React community.

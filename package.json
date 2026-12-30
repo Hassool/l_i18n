@@ -1,24 +1,70 @@
 {
   "name": "l_i18n",
-  "version": "1.0.0",
-  "description": "A lightweight, dependency-free translation system for React and Next.js — with built-in RTL support, in-memory caching, and instant language switching.",
-  "main": "dist/index.js",
-  "module": "dist/index.js",
-  "types": "dist/types.d.ts",
+  "version": "2.0.0",
+  "description": "A lightweight, zero-dependency translation engine for React 18+ and Next.js App Router — with TypeScript, Server Components, cookie persistence, RTL support, and instant language switching.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./client": {
+      "import": {
+        "types": "./dist/client.d.mts",
+        "default": "./dist/client.mjs"
+      },
+      "require": {
+        "types": "./dist/client.d.ts",
+        "default": "./dist/client.js"
+      }
+    },
+    "./server": {
+      "import": {
+        "types": "./dist/server.d.mts",
+        "default": "./dist/server.mjs"
+      },
+      "require": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
+      }
+    }
+  },
+  "bin": {
+    "create-lite-translation": "./bin/create-lite-translation.js"
+  },
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
+  "sideEffects": false,
   "scripts": {
-    "build": "babel src --out-dir dist --copy-files",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "prepare": "npm run build"
   },
   "keywords": [
     "react",
+    "react-18",
+    "react-19",
+    "nextjs",
+    "app-router",
+    "server-components",
     "translation",
     "i18n",
     "lightweight",
-    "nextjs",
-    "rtl"
+    "typescript",
+    "rtl",
+    "cookies"
   ],
   "author": "Hassool",
   "license": "MIT",
@@ -31,12 +77,20 @@
   },
   "homepage": "https://github.com/Hassool/l_i18n#readme",
   "peerDependencies": {
-    "react": ">=17.0.0",
-    "react-dom": ">=17.0.0"
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
   },
   "devDependencies": {
-    "@babel/cli": "^7.26.0",
-    "@babel/preset-env": "^7.26.0",
-    "@babel/preset-react": "^7.26.0"
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "jsdom": "^26.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tsup": "^8.4.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
   }
 }
